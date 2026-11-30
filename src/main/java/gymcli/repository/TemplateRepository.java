@@ -12,6 +12,8 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
+import java.util.Optional;
+
 public class TemplateRepository {
     private final Database database;
     private final Connection connection;
@@ -89,5 +91,39 @@ public class TemplateRepository {
             }
         }
         return exercises;
+    }
+
+    public Optional<WorkoutTemplate> findById(int templateId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("SELECT name FROM templates WHERE id = ?")) {
+            statement.setInt(1, templateId);
+            try (ResultSet rows = statement.executeQuery()) {
+                if (!rows.next()) {
+                    return Optional.empty();
+                }
+                return Optional.of(new WorkoutTemplate(templateId, rows.getString("name"), findExercises(templateId)));
+            }
+        }
+    }
+
+    public void rename(int templateId, String newName) throws SQLException {
+        database.execute("UPDATE templates SET name = ? WHERE id = ?", newName, templateId);
+    }
+
+    public void updateExercise(int exerciseId, Exercise updated) throws SQLException {
+        database.execute("""
+                UPDATE template_exercises
+                SET name = ?, target_sets = ?, min_reps = ?, max_reps = ?, weight_increment = ?
+                WHERE id = ?""",
+                updated.name(), updated.targetSets(), updated.minReps(),
+                updated.maxReps(), updated.weightIncrement(), exerciseId);
+    }
+
+    public void removeExercise(int exerciseId) throws SQLException {
+        database.execute("DELETE FROM template_exercises WHERE id = ?", exerciseId);
+    }
+
+    /** Also removes everything that belongs to the template, via ON DELETE CASCADE in the schema. */
+    public void delete(int templateId) throws SQLException {
+        database.execute("DELETE FROM templates WHERE id = ?", templateId);
     }
 }
