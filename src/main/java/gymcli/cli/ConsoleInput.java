@@ -48,6 +48,31 @@ public class ConsoleInput {
         }
     }
 
+    /**
+     * Reads a decimal number. If defaultValue isn't null it's shown in [brackets] and pressing
+     * Enter accepts it, so the common answer is a single keystroke.
+     */
+    public double readDouble(String label, double min, double max, Double defaultValue) {
+        String prompt = defaultValue == null
+                ? label + ": "
+                : label + " [" + Formatting.weight(defaultValue) + "]: ";
+        while (true) {
+            String line = readLine(prompt);
+            if (line.isEmpty() && defaultValue != null) {
+                return defaultValue;
+            }
+            try {
+                double value = Double.parseDouble(line);
+                if (value >= min && value <= max) {
+                    return value;
+                }
+            } catch (NumberFormatException e) {
+                // not a number: gets the same hint as an out-of-range number
+            }
+            System.out.printf("Enter a number from %s to %s.%n", Formatting.weight(min), Formatting.weight(max));
+        }
+    }
+
     public boolean confirm(String question) {
         String answer = readLine(question + " (y/n): ");
         return answer.equalsIgnoreCase("y") || answer.equalsIgnoreCase("yes");
