@@ -4,6 +4,8 @@ import gymcli.db.Database;
 import gymcli.model.Exercise;
 import gymcli.model.LoggedSet;
 import gymcli.model.WorkoutTemplate;
+import gymcli.progression.ProgressionCalculator;
+import gymcli.progression.Suggestion;
 import gymcli.repository.TemplateRepository;
 import gymcli.repository.WorkoutLogRepository;
 
@@ -24,6 +26,7 @@ public class WorkoutMenu {
     private final ConsoleInput input;
     private final TemplateChooser chooser;
     private final WorkoutLogRepository workoutLog;
+    private final ProgressionCalculator progression = new ProgressionCalculator();
 
     public WorkoutMenu(ConsoleInput input, Database database) {
         this.input = input;
@@ -57,11 +60,14 @@ public class WorkoutMenu {
         System.out.println();
         System.out.println(TemplateMenu.describe(exercise));
         List<LoggedSet> lastSession = workoutLog.findLastSessionSets(exercise.id());
-        if (lastSession.isEmpty()) {
+        Optional<Suggestion> suggestion = progression.suggestNext(exercise, lastSession);
+        if (suggestion.isEmpty()) {
+            System.out.println("  First time logging this one - enter your starting weight.");
             return readSets(exercise, null);
         }
         System.out.println("  Last time: " + summarize(lastSession));
-        return readSets(exercise, lastSession.get(0).weight());
+        System.out.println("  Suggestion: " + explain(suggestion.get(), exercise));
+        return readSets(exercise, suggestion.get().weight());
     }
 
     private List<LoggedSet> readSets(Exercise exercise, Double startingWeight) {
@@ -82,5 +88,14 @@ public class WorkoutMenu {
         return sets.stream()
                 .map(set -> Formatting.weight(set.weight()) + "x" + set.reps())
                 .collect(Collectors.joining(", "));
+    }
+
+    private static String explain(Suggestion suggestion, Exercise exercise) {
+        String weight = Formatting.weight(suggestion.weight());
+        return switch (suggestion.action()) {
+            case INCREASE -> "every set hit " + exercise.maxReps() + " reps, go up to " + weight;
+            case REPEAT -> "stay at " + weight + " until every set reaches " + exercise.maxReps() + " reps";
+            case DECREASE -> "no set reached " + exercise.minReps() + " reps, drop to " + weight;
+        };
     }
 }
