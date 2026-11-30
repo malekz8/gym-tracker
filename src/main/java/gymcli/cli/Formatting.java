@@ -1,5 +1,9 @@
 package gymcli.cli;
 
+import java.time.DayOfWeek;
+import java.time.format.TextStyle;
+import java.util.Locale;
+
 final class Formatting {
     private Formatting() {
     }
@@ -10,5 +14,9 @@ final class Formatting {
             return String.valueOf((long) value);
         }
         return String.valueOf(value);
+    }
+
+    static String dayName(DayOfWeek day) {
+        return day.getDisplayName(TextStyle.FULL, Locale.ENGLISH);
     }
 }

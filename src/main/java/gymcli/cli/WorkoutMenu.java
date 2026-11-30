@@ -3,9 +3,11 @@ package gymcli.cli;
 import gymcli.db.Database;
 import gymcli.model.Exercise;
 import gymcli.model.LoggedSet;
+import gymcli.model.ScheduledWorkout;
 import gymcli.model.WorkoutTemplate;
 import gymcli.progression.ProgressionCalculator;
 import gymcli.progression.Suggestion;
+import gymcli.repository.ScheduleRepository;
 import gymcli.repository.TemplateRepository;
 import gymcli.repository.WorkoutLogRepository;
 
@@ -24,18 +26,25 @@ public class WorkoutMenu {
     private static final int MAX_REPS = 100;
 
     private final ConsoleInput input;
+    private final TemplateRepository templates;
     private final TemplateChooser chooser;
     private final WorkoutLogRepository workoutLog;
+    private final ScheduleRepository schedule;
     private final ProgressionCalculator progression = new ProgressionCalculator();
 
     public WorkoutMenu(ConsoleInput input, Database database) {
         this.input = input;
-        this.chooser = new TemplateChooser(input, new TemplateRepository(database));
+        this.templates = new TemplateRepository(database);
+        this.chooser = new TemplateChooser(input, templates);
         this.workoutLog = new WorkoutLogRepository(database);
+        this.schedule = new ScheduleRepository(database);
     }
 
     public void logWorkout() throws SQLException {
-        Optional<WorkoutTemplate> chosen = chooser.choose("Which workout are you logging?");
+        Optional<WorkoutTemplate> chosen = todaysScheduledWorkout();
+        if (chosen.isEmpty()) {
+            chosen = chooser.choose("Which workout are you logging?");
+        }
         if (chosen.isEmpty()) {
             return;
         }
@@ -54,6 +63,15 @@ public class WorkoutMenu {
         // session behind that would skew the next suggestion.
         workoutLog.saveSession(template.id(), LocalDate.now(), setsByExerciseId);
         System.out.println("Workout saved.");
+    }
+
+    /** If today has a workout scheduled, offer it first so the usual case is a single "y". */
+    private Optional<WorkoutTemplate> todaysScheduledWorkout() throws SQLException {
+        Optional<ScheduledWorkout> today = schedule.findForDay(LocalDate.now().getDayOfWeek());
+        if (today.isEmpty() || !input.confirm("Log today's scheduled workout, " + today.get().templateName() + "?")) {
+            return Optional.empty();
+        }
+        return templates.findById(today.get().templateId());
     }
 
     private List<LoggedSet> logExercise(Exercise exercise) throws SQLException {

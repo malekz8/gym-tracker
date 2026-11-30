@@ -46,6 +46,11 @@ public class Database implements AutoCloseable {
                 set_number  INTEGER NOT NULL,
                 weight      REAL    NOT NULL,
                 reps        INTEGER NOT NULL
+            )""",
+            """
+            CREATE TABLE IF NOT EXISTS schedule (
+                day_of_week TEXT    PRIMARY KEY,
+                template_id INTEGER NOT NULL REFERENCES templates (id) ON DELETE CASCADE
             )"""
 
     };
