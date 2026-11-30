@@ -56,7 +56,7 @@ You don't need to install Maven: `./mvnw` downloads it the first time you run it
 
 ### Run it
 ```bash
-git clone <your-repo-url> gym-tracker
+git clone [<your-repo-url> gym-tracker](https://github.com/malekz8/gym-tracker)
 cd gym-tracker
 ./mvnw package          # Windows: mvnw.cmd package   (also runs the unit tests)
 java -jar target/gym-cli.jar
