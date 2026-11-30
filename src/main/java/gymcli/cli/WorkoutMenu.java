@@ -1,0 +1,86 @@
+package gymcli.cli;
+
+import gymcli.db.Database;
+import gymcli.model.Exercise;
+import gymcli.model.LoggedSet;
+import gymcli.model.WorkoutTemplate;
+import gymcli.repository.TemplateRepository;
+import gymcli.repository.WorkoutLogRepository;
+
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+public class WorkoutMenu {
+    // Loose upper limits: they're only there to catch typos like an extra zero.
+    private static final double MAX_WEIGHT = 1000;
+    private static final int MAX_REPS = 100;
+
+    private final ConsoleInput input;
+    private final TemplateChooser chooser;
+    private final WorkoutLogRepository workoutLog;
+
+    public WorkoutMenu(ConsoleInput input, Database database) {
+        this.input = input;
+        this.chooser = new TemplateChooser(input, new TemplateRepository(database));
+        this.workoutLog = new WorkoutLogRepository(database);
+    }
+
+    public void logWorkout() throws SQLException {
+        Optional<WorkoutTemplate> chosen = chooser.choose("Which workout are you logging?");
+        if (chosen.isEmpty()) {
+            return;
+        }
+        WorkoutTemplate template = chosen.get();
+        if (template.exercises().isEmpty()) {
+            System.out.println("'" + template.name() + "' has no exercises yet. Add some under 'Manage workout templates'.");
+            return;
+        }
+
+        System.out.println("Logging " + template.name() + ". Press Enter to accept a weight shown in [brackets].");
+        Map<Integer, List<LoggedSet>> setsByExerciseId = new LinkedHashMap<>();
+        for (Exercise exercise : template.exercises()) {
+            setsByExerciseId.put(exercise.id(), logExercise(exercise));
+        }
+        // Saved only at the end so a workout abandoned halfway (Ctrl+D) doesn't leave a partial
+        // session behind that would skew the next suggestion.
+        workoutLog.saveSession(template.id(), LocalDate.now(), setsByExerciseId);
+        System.out.println("Workout saved.");
+    }
+
+    private List<LoggedSet> logExercise(Exercise exercise) throws SQLException {
+        System.out.println();
+        System.out.println(TemplateMenu.describe(exercise));
+        List<LoggedSet> lastSession = workoutLog.findLastSessionSets(exercise.id());
+        if (lastSession.isEmpty()) {
+            return readSets(exercise, null);
+        }
+        System.out.println("  Last time: " + summarize(lastSession));
+        return readSets(exercise, lastSession.get(0).weight());
+    }
+
+    private List<LoggedSet> readSets(Exercise exercise, Double startingWeight) {
+        List<LoggedSet> sets = new ArrayList<>();
+        Double defaultWeight = startingWeight;
+        for (int setNumber = 1; setNumber <= exercise.targetSets(); setNumber++) {
+            double weight = input.readDouble("  Set " + setNumber + " weight", 0, MAX_WEIGHT, defaultWeight);
+            int reps = input.readInt("  Set " + setNumber + " reps: ", 0, MAX_REPS);
+            sets.add(new LoggedSet(setNumber, weight, reps));
+            // The next set defaults to what you just lifted: if you changed weight mid-exercise,
+            // you almost always stay at the new weight for the remaining sets.
+            defaultWeight = weight;
+        }
+        return sets;
+    }
+
+    private static String summarize(List<LoggedSet> sets) {
+        return sets.stream()
+                .map(set -> Formatting.weight(set.weight()) + "x" + set.reps())
+                .collect(Collectors.joining(", "));
+    }
+}

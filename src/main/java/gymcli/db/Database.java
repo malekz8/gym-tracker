@@ -14,7 +14,8 @@ public class Database implements AutoCloseable {
 
     // CREATE TABLE IF NOT EXISTS lets a fresh clone and an existing gym.db start up the same way,
     // with no separate setup step. templates.name is COLLATE NOCASE so "push day" and "Push Day"
-    // can't exist side by side.
+    // can't exist side by side. performed_on is ISO yyyy-MM-dd text: SQLite has no date type,
+    // and ISO strings sort in date order.
     private static final String[] SCHEMA = {
             """
             CREATE TABLE IF NOT EXISTS templates (
@@ -30,7 +31,23 @@ public class Database implements AutoCloseable {
                 min_reps         INTEGER NOT NULL,
                 max_reps         INTEGER NOT NULL,
                 weight_increment REAL    NOT NULL
+            )""",
+            """
+            CREATE TABLE IF NOT EXISTS workout_sessions (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                template_id  INTEGER NOT NULL REFERENCES templates (id) ON DELETE CASCADE,
+                performed_on TEXT    NOT NULL
+            )""",
+            """
+            CREATE TABLE IF NOT EXISTS set_logs (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id  INTEGER NOT NULL REFERENCES workout_sessions (id) ON DELETE CASCADE,
+                exercise_id INTEGER NOT NULL REFERENCES template_exercises (id) ON DELETE CASCADE,
+                set_number  INTEGER NOT NULL,
+                weight      REAL    NOT NULL,
+                reps        INTEGER NOT NULL
             )"""
+
     };
 
     private final Connection connection;
