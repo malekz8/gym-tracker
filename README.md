@@ -56,7 +56,7 @@ You don't need to install Maven: `./mvnw` downloads it the first time you run it
 
 ### Run it
 ```bash
-git clone [<your-repo-url> gym-tracker](https://github.com/malekz8/gym-tracker)
+git clone git@github.com:malekz8/gym-tracker.git
 cd gym-tracker
 ./mvnw package          # Windows: mvnw.cmd package   (also runs the unit tests)
 java -jar target/gym-cli.jar
@@ -170,4 +170,4 @@ Import it into Google Calendar, Apple Calendar or Outlook.
 
 ## Demo
 
-[Video walkthrough](https://youtu.be/fbSdHmQoYhE)
+[Video walkthrough](https://youtu.be/NROhNMJln2A)
